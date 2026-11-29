@@ -77,11 +77,7 @@ pub fn alcancadas(tocadas: &BTreeSet<Unidade>) -> BTreeSet<Unidade> {
 /// binário iria com o painel velho. O `painel/Cargo.toml` fica de fora: perfis e
 /// comentários não mudam o wasm, e uma dependência nova muda o `Cargo.lock`.
 pub fn dist_atrasado<'a>(arquivos: impl IntoIterator<Item = &'a str> + Clone) -> bool {
-    let fonte = [
-        "painel/src/",
-        "painel/web/",
-        "painel/Cargo.lock",
-    ];
+    let fonte = ["painel/src/", "painel/web/", "painel/Cargo.lock"];
     let mudou_fonte = arquivos
         .clone()
         .into_iter()
@@ -213,7 +209,10 @@ mod tests {
         assert!(dist_atrasado(["painel/src/lib.rs"]));
         assert!(dist_atrasado(["painel/web/index.html", "src/painel.rs"]));
         assert!(dist_atrasado(["painel/Cargo.lock"]));
-        assert!(!dist_atrasado(["painel/Cargo.toml"]), "perfis não mudam o wasm");
+        assert!(
+            !dist_atrasado(["painel/Cargo.toml"]),
+            "perfis não mudam o wasm"
+        );
         assert!(!dist_atrasado([
             "painel/src/lib.rs",
             "painel/dist/painel_bg.wasm"
