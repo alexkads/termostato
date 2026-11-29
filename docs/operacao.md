@@ -90,6 +90,7 @@ ssh fedora 'sudoedit /etc/termostato.toml && sudo systemctl restart termostato'
 |---|---|---|
 | `pl1_normal_w` | 38 | O limite normal: potência sustentada no dia a dia |
 | `pl1_freio_w` | 25 | O fim da curva: o PL1 com o freio no máximo |
+| `pl2_w` | 0 | O turbo curto (PL2). 0 = o de fábrica (125 W); senão, entre o `pl1_normal_w` e 150 W. `sudo termostato pl2_w=padrao` devolve o de fábrica |
 | `freio_comeca_c` | 80 | Temperatura (de agora ou prevista) em que a curva começa a frear |
 | `freio_acima_c` | 92 | Temperatura em que o freio chega ao máximo |
 | `janela_leituras` | 5 | Leituras na reta da tendência |

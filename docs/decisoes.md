@@ -175,3 +175,25 @@ Cada decisão com o contexto em que foi tomada e o que a sustenta. Todas de 19/1
 **Decisão.** A cada volta, o termostato lê o `0x690` e grava o mesmo valor com os bits de log (16–29) zerados. Um motivo vale para a leitura se o bit de agora ou o de log estiver ligado. O "desde o boot" vira um acumulado do próprio termostato, guardado em `<estado>/motivos-<boot_id>` para sobreviver a um reinício do serviço. Se a gravação falhar, um ⚠️ e segue só lendo.
 **Por quê.** Assim cada evento é contado e datado com a precisão de uma leitura, que é o que o dono pediu: o registro de cada PROCHOT. O custo é que, quem ler o `0x690` à mão, vê só o que aconteceu nos últimos 2 s. O "desde o boot" está na métrica `termostato_freio_motivo{quando="desde_o_boot"}`.
 
+## 31. Limitar também o PL2 (revendo "o turbo curto fica como o firmware deixou")
+
+**Contexto.** Até a 0.8, o termostato só lia o PL2 (125 W de fábrica). A ideia era que a arrancada do turbo durava pouco e o freio cuidava do resto. Em 29/11/2026, uma varredura no Raven CI (o job `termostato/varredura`) compilou o workspace do RavenRS sem cache, uma vez por ajuste, partindo sempre de 55 °C:
+- o freio do PL1, do mais preso (80 °C → 25 W) ao mais solto (88 °C → 32 W), mudou o tempo em no máximo 5% (193–203 s);
+- em **todas** as rodadas, os primeiros ~20 s puxaram 45–49 W, a CPU foi a 100 °C e a bateria descarregou até -2,4 A com o carregador ligado, mais fraco que o de 85 W desde 22/11 (decisão 30);
+- o freio não alcança esse pico, porque ele vale enquanto a média do PL1 ainda está baixa.
+
+**Decisão.** `pl2_w`, de 0 (o de fábrica) ou entre o `pl1_normal_w` e 150 W, mantido pelo laço como o PL1, guardado no `fabrica.toml` e devolvido pelo `--desinstalar`. O `termostato.toml` da fedora usa 38, o turbo igual ao PL1.
+
+**Por quê.** Com o PL2 em 38, 42, 46, 50, 60 W e o padrão, na mesma tarde e com os mesmos 223 crates:
+
+| `pl2_w` | Build | Máxima | ≥95 °C | Pior descarga |
+|---|---|---|---|---|
+| padrão (125) | 207 s | 100 °C | 14 s | -2,20 A |
+| 60 | 204 s | 100 °C | 12 s | -2,24 A |
+| 50 | 209 s | 100 °C | 14 s | -2,04 A |
+| 46 | 201 s | 99 °C | 10 s | -1,66 A |
+| 42 | 202 s | 98 °C | 8 s | -1,23 A |
+| **38** | **202 s** | **95 °C** | **2 s** | **-1,16 A** |
+
+O cooler tira ~33 W de forma contínua. O turbo acima disso só esquenta e gasta a bateria por alguns segundos, sem encurtar um build de minutos. Abaixo de 46 W o pico some da descarga, e com 38 W some também da temperatura. O freio continua só no PL1: o PL2 é o teto do pico, e não da curva.
+

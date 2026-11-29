@@ -27,6 +27,11 @@ pub struct Fabrica {
     /// O TCC offset de fábrica (0 quando não guardado: o chip liga com 0).
     #[serde(default)]
     pub tcc_offset_c: Option<u8>,
+    /// O PL2 de fábrica. Falta num `fabrica.toml` de antes da 0.9: a subida
+    /// acrescenta o lido, que ainda é o de fábrica (nenhuma versão anterior
+    /// gravava o PL2).
+    #[serde(default)]
+    pub pl2_uw: Option<u64>,
 }
 
 pub fn arquivo(estado: &Path) -> PathBuf {
@@ -85,6 +90,7 @@ mod testes {
                 rpm: 2160,
             }],
             tcc_offset_c: None,
+            pl2_uw: Some(125_000_000),
         }
     }
 
@@ -96,6 +102,15 @@ mod testes {
         // Na segunda subida o hardware já tem os 38 W do termostato: não grava.
         assert!(!guardar_se_faltar(d.path(), &exemplo(38_000_000)).unwrap());
         assert_eq!(ler(d.path()).unwrap(), Some(exemplo(100_000_000)));
+    }
+
+    #[test]
+    fn fabrica_de_antes_da_0_9_le_sem_o_pl2() {
+        let d = tempfile::tempdir().unwrap();
+        fs::write(arquivo(d.path()), "pl1_uw = 100000000\ntcc_offset_c = 0\n").unwrap();
+        let f = ler(d.path()).unwrap().unwrap();
+        assert_eq!(f.pl1_uw, Some(100_000_000));
+        assert_eq!(f.pl2_uw, None, "a subida acrescenta o lido");
     }
 
     #[test]

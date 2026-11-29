@@ -4,6 +4,12 @@ Todas de 19/11/2026. O porquê de cada mudança está em [docs/decisoes.md](docs
 
 ## Ainda não lançado: ventoinhas pela curva
 
+- **O PL2, o turbo curto, pelo `pl2_w` (#30):**
+  - `pl2_w` novo: 0 = o de fábrica; senão, entre o `pl1_normal_w` e 150 W, com recusa e a razão;
+  - o termostato mantém o PL2 no alvo, e reaplica se outro programa mexer (🔧 e o contador `pl2_reaplicado`). `pl2_w=padrao` devolve o de fábrica (⚡ no journal);
+  - o `fabrica.toml` ganha o `pl2_uw`: o de antes desta versão recebe o lido na subida, e o `--desinstalar` o devolve;
+  - o `termostato.toml` traz `pl2_w = 38`. Medido na fedora pelo job `termostato/varredura` do Raven CI: mesmo tempo de build, máxima de 95 °C em vez de 100 °C, e metade da descarga da bateria.
+
 - **Painel com a energia (#26):**
   - três cartões novos: "Cada núcleo", "Por que o chip freia" (os motivos do `MSR 0x690` e o PROCHOT) e "Bateria e carregador" (corrente, tensão, carga e os Wh tirados da bateria com o carregador ligado);
   - o `GET /api/estado` passa a mandar `nucleos`, `motivos`, `prochot` e `bateria`;

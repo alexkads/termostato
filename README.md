@@ -72,6 +72,7 @@ O arquivo comentado está em [`termostato.toml`](termostato.toml). Os principais
 |---|---|---|
 | `pl1_normal_w` | 38 | O limite normal de potência sustentada |
 | `pl1_freio_w` | 25 | O fim da curva: o limite com o freio no máximo |
+| `pl2_w` | 0 (o de fábrica; o `termostato.toml` traz 38) | O turbo curto (PL2): o teto nos primeiros segundos de carga. O freio não mexe nele |
 | `freio_comeca_c` / `freio_acima_c` | 80 / 92 | Onde a curva começa e onde chega ao máximo |
 | `previsao_s` / `janela_leituras` | 10 / 5 | Quanto à frente a previsão olha, e com quantas leituras |
 | `subida_w_por_s` | 0,5 | Quão rápido o limite volta ao normal |
