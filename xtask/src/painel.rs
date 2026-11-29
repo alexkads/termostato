@@ -149,6 +149,11 @@ pub fn compilar(c: &mut Checagem) -> Result<String, Falha> {
         &c.raiz.join("painel/web/index.html"),
         &dist.join("index.html"),
     )?;
+    // O ícone da aba, que o termostato embute como `/favicon.svg` (#17).
+    copiar(
+        &c.raiz.join("painel/web/favicon.svg"),
+        &dist.join("favicon.svg"),
+    )?;
 
     let bytes = fs::metadata(&final_).map_or(0, |m| m.len());
     let gz = com_gzip(c, &final_).map_or_else(String::new, |g| format!("; {g} com gzip"));
