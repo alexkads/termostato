@@ -12,12 +12,14 @@
 //! freia antes, lê a pressão de memória, segura os mal-educados no cgroup deles
 //! (no modo observar, só mostra o que faria) e avisa o Grafana de tudo.
 //!
-//!   termostato [config]                 # o serviço
-//!   termostato --desinstalar [config]   # devolve a fábrica e apaga o estado
-//!   sudo termostato CPU50C              # ajustes com o serviço rodando
-//!   sudo termostato chave=valor …       # (ver `ajustes.rs`)
-//!   termostato ajustes                  # o que está em vigor
-//!   sudo termostato estresse [cpu] [memoria] [disco] …  # (ver `estresse.rs`)
+//! ```text
+//! termostato [config]                 # o serviço
+//! termostato --desinstalar [config]   # devolve a fábrica e apaga o estado
+//! sudo termostato CPU50C              # ajustes com o serviço rodando
+//! sudo termostato chave=valor …       # (ver ajustes.rs)
+//! termostato ajustes                  # o que está em vigor
+//! sudo termostato estresse [cpu] [memoria] [disco] …  # (ver estresse.rs)
+//! ```
 
 mod ajustes;
 mod avisos;
