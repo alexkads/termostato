@@ -2312,7 +2312,7 @@ function __wbg_get_imports() {
             const ret = arg0.target;
             return isLikeNone(ret) ? 0 : addToExternrefTable0(ret);
         },
-        __wbg_termostatoAjustar_24f6a0825d03a460: function(arg0, arg1) {
+        __wbg_termostatoAjustar_6ba20f974f21685a: function(arg0, arg1) {
             window.termostatoAjustar(getStringFromWasm0(arg0, arg1));
         },
         __wbg_texImage2D_20b5002326193fe6: function() { return handleError(function (arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9) {

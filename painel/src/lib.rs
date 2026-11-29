@@ -3,7 +3,7 @@
 //! só com os componentes do design system do RCB.
 //!
 //! O app não fala HTTP: a página (`web/index.html`) busca `GET /api/estado` a
-//! cada segundo e entrega o JSON em [`receber`]; cada ajuste volta pela função
+//! cada segundo e entrega o JSON em `web::receber` (só no wasm32); cada ajuste volta pela função
 //! `window.termostatoAjustar`, que faz o `POST /api/ajustes`.
 
 pub mod modelo;

@@ -269,7 +269,8 @@ pub fn release(c: &mut Checagem) -> Result<String, Falha> {
     c.etapa("cargo deny");
     let config = c.raiz.join("deny.toml");
     let config = config.to_string_lossy();
-    c.rodar("cargo", &["deny", "--locked", "check", "--config", &config])?;
+    // Desde o cargo-deny 0.20, o --config é global e vem antes do check.
+    c.rodar("cargo", &["deny", "--locked", "--config", &config, "check"])?;
     c.rodar(
         "cargo",
         &[
@@ -277,9 +278,13 @@ pub fn release(c: &mut Checagem) -> Result<String, Falha> {
             "--locked",
             "--manifest-path",
             PAINEL,
-            "check",
             "--config",
             &config,
+            // O painel só vai para o termostato como wasm: o accesskit do Linux
+            // (zbus, zvariant) fica de fora do grafo que importa.
+            "--target",
+            painel::WASM,
+            "check",
         ],
     )?;
     Ok("cargo xtask release passou: termostato, xtask e painel.".to_owned())
