@@ -3,8 +3,17 @@
 
 # Potência sustentada da CPU (RAPL PL1), em watts. O firmware da Apple deixa
 # 100 W, que é sem limite. Desça para 32 se ainda esquentar; suba para 42 se
-# sobrar folga. O turbo curto (PL2, 125 W) fica livre: a arrancada não muda.
+# sobrar folga.
 pl1_normal_w = 38
+
+# O turbo curto (RAPL PL2), em watts: o teto enquanto a média do PL1 ainda não
+# chegou ao limite, como nos primeiros ~20 s de cada compilação. O firmware
+# deixa 125 W, e ali a CPU puxava 45–49 W, ia a 100 °C e descarregava a bateria
+# com o carregador ligado. 0 = o de fábrica. Precisa ficar entre o pl1_normal_w
+# e 150 W. O freio não mexe nele. Medido em 29/11/2026 (#30): com 38, o build
+# do RavenRS sem cache levou 202 s contra 207 s do padrão, a máxima caiu de
+# 100 para 95 °C e a pior descarga da bateria, de -2,2 para -1,2 A.
+pl2_w = 38
 
 # A curva de freio, com previsão do pico. A CPU nunca fica solta: sem calor,
 # vale o pl1_normal_w. A cada leitura, uma reta pelas últimas `janela_leituras`

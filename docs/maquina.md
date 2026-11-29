@@ -21,7 +21,7 @@ A fedora (`macpro-i7-alex`), lida em 19/11/2026.
 | | Fábrica (firmware da Apple) | Com o termostato |
 |---|---|---|
 | PL1 (sustentado, janela de ~28 s) | **100 W**, na prática sem limite | 38 W, descendo até 25 W pela curva de freio |
-| PL2 (curto, ~2 ms) | 125 W | 125 W, sem mudança |
+| PL2 (curto, ~2 ms) | 125 W | 38 W pelo `pl2_w` (desde 29/11/2026, #30); o freio não mexe nele |
 
 O RAPL tem quatro domínios: o pacote (`package-0`, o que o termostato controla), os núcleos (`core`), o gráfico e o resto do chip (`uncore`) e a memória (`dram`).
 

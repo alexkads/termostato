@@ -556,6 +556,15 @@ mod testes {
     }
 
     #[test]
+    fn o_termostato_toml_do_repositorio_e_valido() {
+        // É o que o RPM instala na primeira vez: um erro aqui só apareceria na
+        // fedora, com o serviço recusando subir.
+        let c: Config = toml::from_str(include_str!("../termostato.toml")).unwrap();
+        c.validar().unwrap();
+        assert!((c.pl2_w - 38.0).abs() < f64::EPSILON);
+    }
+
+    #[test]
     fn arquivo_da_versao_anterior_continua_valendo() {
         let c: Config = toml::from_str(
             "pl1_normal_w = 38\npl1_freio_w = 25\nfreio_acima_c = 92\nleituras_para_frear = 5\nsolta_abaixo_c = 80",
