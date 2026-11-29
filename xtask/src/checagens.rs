@@ -280,6 +280,10 @@ pub fn release(c: &mut Checagem) -> Result<String, Falha> {
             PAINEL,
             "--config",
             &config,
+            // O painel só vai para o termostato como wasm: o accesskit do Linux
+            // (zbus, zvariant) fica de fora do grafo que importa.
+            "--target",
+            painel::WASM,
             "check",
         ],
     )?;
