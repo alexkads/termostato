@@ -82,6 +82,9 @@ fi
 %doc %{_docdir}/%{name}/CHANGELOG.md
 
 %changelog
+* Sun Nov 29 2026 Alex <alexkads@users.noreply.github.com> - 0.9.0-1
+- PL2 (turbo curto) pelo pl2_w; registro de PROCHOT e da bateria; caixa-preta; termostato estresse; painel com cada núcleo, motivos do freio e bateria; ventoinhas pela curva; favicon
+
 * Thu Nov 19 2026 Alex <alexkads@users.noreply.github.com> - 0.8.0-1
 - Painel próprio em RavenRS (WebGL2) servido em /, com a API /api/estado e /api/ajustes
 

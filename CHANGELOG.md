@@ -1,8 +1,8 @@
 # Histórico de versões
 
-Todas de 19/11/2026. O porquê de cada mudança está em [docs/decisoes.md](docs/decisoes.md) e a narrativa em [docs/historia.md](docs/historia.md).
+Da 0.1 à 0.8.0, todas de 19/11/2026; a 0.9.0 é de 29/11/2026. O porquê de cada mudança está em [docs/decisoes.md](docs/decisoes.md) e a narrativa em [docs/historia.md](docs/historia.md).
 
-## Ainda não lançado: ventoinhas pela curva
+## 0.9.0: a energia, a caixa-preta e o turbo curto (29/11/2026)
 
 - **Checagens por `cargo xtask`** (#28): `dev` enquanto se trabalha, `pr` como gate do PR e `release` antes de publicar. Cada uma confere só o que a mudança alcança e mostra a tabela de tempos, e agora também confere o painel e se o `painel/dist/` acompanha o código dele. Os testes rodam no `cargo-nextest`. `cargo xtask painel` substitui o `painel/compilar.sh`, que saiu.
 - **O PL2, o turbo curto, pelo `pl2_w` (#30):**
