@@ -85,9 +85,14 @@ impl Rapl {
         escrever_u64(&self.arquivo("constraint_0_power_limit_uw"), uw)
     }
 
-    /// PL2 (curto prazo), em µW. Só lido: o turbo curto fica como o firmware deixou.
+    /// PL2 (curto prazo), em µW: o teto do turbo enquanto a média do PL1 ainda
+    /// não alcançou o limite. O firmware da Apple deixa 125 W.
     pub fn pl2_uw(&self) -> Result<u64, String> {
         ler_u64(&self.arquivo("constraint_1_power_limit_uw"))
+    }
+
+    pub fn definir_pl2_uw(&self, uw: u64) -> Result<(), String> {
+        escrever_u64(&self.arquivo("constraint_1_power_limit_uw"), uw)
     }
 
     /// A potência média desde a leitura anterior, em watts. Na primeira
@@ -260,6 +265,9 @@ mod testes {
         r.definir_pl1_uw(38_000_000).unwrap();
         assert_eq!(r.pl1_uw().unwrap(), 38_000_000);
         assert_eq!(r.pl2_uw().unwrap(), 125_000_000);
+        r.definir_pl2_uw(40_000_000).unwrap();
+        assert_eq!(r.pl2_uw().unwrap(), 40_000_000);
+        assert_eq!(r.pl1_uw().unwrap(), 38_000_000, "o PL2 não mexe no PL1");
         let v = ventoinhas(d.path());
         v[1].definir_piso(5700).unwrap();
         assert_eq!(v[1].piso().unwrap(), 5700);

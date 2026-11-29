@@ -119,13 +119,18 @@ fn anunciar(cfg: &Config, achado: &Fabrica, ventoinhas: usize) {
     let achado = achado
         .pl1_uw
         .map_or_else(|| "?".into(), |u| uw_para_w(u).to_string());
+    let pl2 = if cfg.pl2_w > 0.0 {
+        format!("{} W", cfg.pl2_w)
+    } else {
+        "o de fábrica".into()
+    };
     let modo = match cfg.ventoinhas {
         Ventoinhas::Maximo => "no máximo",
         Ventoinhas::Curva => "pela curva",
         Ventoinhas::Automatico => "automático",
     };
     println!(
-        "🌡️ termostato {} · limite normal PL1 {} W (achado {achado} W) · curva de freio: {} °C → {} W até {} °C → {} W, previsão de {} s sobre {} leituras, solta a {} W/s · ventoinhas: {modo} ({ventoinhas}) · métricas em http://{}/metrics",
+        "🌡️ termostato {} · limite normal PL1 {} W (achado {achado} W) · PL2 {pl2} · curva de freio: {} °C → {} W até {} °C → {} W, previsão de {} s sobre {} leituras, solta a {} W/s · ventoinhas: {modo} ({ventoinhas}) · métricas em http://{}/metrics",
         env!("CARGO_PKG_VERSION"),
         cfg.pl1_normal_w,
         cfg.freio_comeca_c,
@@ -188,6 +193,7 @@ fn rodar(caminho: &Path) -> Result<(), String> {
             })
             .collect(),
         tcc_offset_c: None,
+        pl2_uw: rapl.as_ref().and_then(|r| r.pl2_uw().ok()),
     };
     anunciar(&cfg, &achado, ventoinhas.len());
     match fabrica::guardar_se_faltar(Path::new(&cfg.estado), &achado) {
@@ -198,6 +204,7 @@ fn rodar(caminho: &Path) -> Result<(), String> {
         Ok(false) => {}
         Err(e) => eprintln!("⚠️ não guardei os valores de fábrica: {e}"),
     }
+    let pl2_fabrica_uw = pl2_de_fabrica(Path::new(&cfg.estado), achado.pl2_uw);
 
     let parar = Arc::new(AtomicBool::new(false));
     for sinal in [signal_hook::consts::SIGTERM, signal_hook::consts::SIGINT] {
@@ -312,6 +319,9 @@ fn rodar(caminho: &Path) -> Result<(), String> {
         retrato.freio_acionado = freio.acionado();
         retrato.pl1_alvo_w = freio.pl1_w(&cfg);
 
+        if let (Some(r), Some(alvo)) = (rapl.as_ref(), alvo_do_pl2(&cfg, pl2_fabrica_uw)) {
+            cuidar_do_pl2(r, alvo, &mut retrato, guardiao.avisador());
+        }
         if let Some(r) = rapl.as_mut() {
             cuidar_do_rapl(
                 r,
@@ -616,6 +626,74 @@ fn cuidar_do_rapl(r: &mut Rapl, alvo_uw: u64, retrato: &mut Retrato, avisador: &
     }
 }
 
+/// O PL2 de fábrica. Um `fabrica.toml` de antes da 0.9 não o tem: acrescenta
+/// o lido agora, que ainda é o de fábrica, porque nenhuma versão anterior
+/// gravava o PL2.
+fn pl2_de_fabrica(estado: &Path, lido_uw: Option<u64>) -> Option<u64> {
+    match fabrica::ler(estado) {
+        Ok(Some(f)) if f.pl2_uw.is_some() => f.pl2_uw,
+        Ok(Some(mut f)) => {
+            f.pl2_uw = lido_uw;
+            if let Err(e) = fabrica::regravar(estado, &f) {
+                eprintln!("⚠️ não guardei o PL2 de fábrica: {e}");
+            }
+            lido_uw
+        }
+        _ => lido_uw,
+    }
+}
+
+/// O PL2 que o termostato quer: o `pl2_w`, ou o de fábrica com `pl2_w = 0`.
+/// Assim, tirar o ajuste (`pl2_w=padrao`) devolve o turbo de fábrica.
+fn alvo_do_pl2(cfg: &Config, fabrica_uw: Option<u64>) -> Option<u64> {
+    if cfg.pl2_w > 0.0 {
+        Some(w_para_uw(cfg.pl2_w))
+    } else {
+        fabrica_uw
+    }
+}
+
+/// Grava o PL2 quando ele não é o alvo: na subida, quando o `pl2_w` muda e
+/// quando outro programa o mudou por fora. O freio não mexe no PL2.
+fn cuidar_do_pl2(r: &Rapl, alvo_uw: u64, retrato: &mut Retrato, avisador: &Avisador) {
+    let atual = match r.pl2_uw() {
+        Ok(a) => a,
+        Err(e) => {
+            retrato.falhas_de_leitura += 1;
+            eprintln!("⚠️ PL2: {e}");
+            return;
+        }
+    };
+    if atual.abs_diff(alvo_uw) <= 500_000 {
+        return;
+    }
+    if let Err(e) = r.definir_pl2_uw(alvo_uw) {
+        retrato.falhas_de_leitura += 1;
+        eprintln!("⚠️ PL2: {e}");
+        return;
+    }
+    let mudou_por_fora = retrato
+        .pl2_w
+        .is_some_and(|antes| w_para_uw(antes).abs_diff(atual) > 500_000);
+    if mudou_por_fora {
+        let texto = format!(
+            "🔧 PL2 estava em {} W: reaplicado {} W (outro programa mexeu)",
+            uw_para_w(atual),
+            uw_para_w(alvo_uw)
+        );
+        println!("{texto}");
+        retrato.contar("pl2_reaplicado");
+        avisador.avisar(Aviso::novo(texto, &["pl2"]));
+    } else {
+        println!(
+            "⚡ PL2 {} → {} W (turbo curto)",
+            uw_para_w(atual),
+            uw_para_w(alvo_uw)
+        );
+    }
+    retrato.pl2_w = Some(uw_para_w(alvo_uw));
+}
+
 fn cuidar_da_ventoinha(v: &Ventoinha, retrato: &mut Retrato) {
     match (v.piso(), v.maximo()) {
         (Ok(piso), Ok(max)) if piso != max => match v.definir_piso(max) {
@@ -737,6 +815,10 @@ fn devolver(cfg: &Config, f: &Fabrica) -> Result<(), String> {
     if let Some(uw) = f.pl1_uw {
         Rapl::achar(sysfs)?.definir_pl1_uw(uw)?;
         println!("↩️ PL1 devolvido a {} W", uw_para_w(uw));
+    }
+    if let Some(uw) = f.pl2_uw {
+        Rapl::achar(sysfs)?.definir_pl2_uw(uw)?;
+        println!("↩️ PL2 devolvido a {} W", uw_para_w(uw));
     }
     let ventoinhas = hardware::ventoinhas(sysfs);
     for p in &f.pisos {
@@ -871,6 +953,59 @@ mod testes {
     }
 
     #[test]
+    fn mantem_o_pl2_e_devolve_o_de_fabrica_sem_ajuste() {
+        let d = tempfile::tempdir().unwrap();
+        hardware::sysfs_de_teste::montar(d.path(), 70);
+        let r = Rapl::achar(d.path()).unwrap();
+        let mut retrato = Retrato::default();
+        let fabrica = Some(125_000_000);
+        let com = |pl2_w| Config {
+            pl2_w,
+            ..Config::default()
+        };
+        // pl2_w = 40: grava na subida.
+        let alvo = alvo_do_pl2(&com(40.0), fabrica).unwrap();
+        cuidar_do_pl2(&r, alvo, &mut retrato, &Avisador::mudo());
+        assert_eq!(r.pl2_uw().unwrap(), 40_000_000);
+        assert_eq!(retrato.acoes.get("pl2_reaplicado"), None, "foi o ajuste");
+        // Outro programa volta o PL2 a 125 W: a próxima volta corrige e conta.
+        r.definir_pl2_uw(125_000_000).unwrap();
+        cuidar_do_pl2(&r, alvo, &mut retrato, &Avisador::mudo());
+        assert_eq!(r.pl2_uw().unwrap(), 40_000_000);
+        assert_eq!(retrato.acoes.get("pl2_reaplicado"), Some(&1));
+        // pl2_w=padrao (0): o turbo volta ao de fábrica.
+        let alvo = alvo_do_pl2(&com(0.0), fabrica).unwrap();
+        cuidar_do_pl2(&r, alvo, &mut retrato, &Avisador::mudo());
+        assert_eq!(r.pl2_uw().unwrap(), 125_000_000);
+        assert_eq!(retrato.acoes.get("pl2_reaplicado"), Some(&1));
+        // Sem fábrica conhecida e sem ajuste, não há alvo: ninguém mexe.
+        assert_eq!(alvo_do_pl2(&com(0.0), None), None);
+        assert_eq!(retrato.falhas_de_leitura, 0);
+    }
+
+    #[test]
+    fn fabrica_antiga_ganha_o_pl2_lido_e_a_nova_fica() {
+        let est = tempfile::tempdir().unwrap();
+        // Sem fabrica.toml (nem RAPL guardado): vale o lido, e nada é gravado.
+        assert_eq!(pl2_de_fabrica(est.path(), Some(1)), Some(1));
+        assert_eq!(fabrica::ler(est.path()).unwrap(), None);
+        // O fabrica.toml de antes da 0.9: ganha o PL2 lido.
+        std::fs::write(fabrica::arquivo(est.path()), "pl1_uw = 100000000\n").unwrap();
+        assert_eq!(
+            pl2_de_fabrica(est.path(), Some(125_000_000)),
+            Some(125_000_000)
+        );
+        let f = fabrica::ler(est.path()).unwrap().unwrap();
+        assert_eq!(f.pl2_uw, Some(125_000_000));
+        assert_eq!(f.pl1_uw, Some(100_000_000));
+        // Depois disso, o PL2 lido (já o do termostato) não substitui o guardado.
+        assert_eq!(
+            pl2_de_fabrica(est.path(), Some(40_000_000)),
+            Some(125_000_000)
+        );
+    }
+
+    #[test]
     fn parar_deixa_o_valor_seguro_e_nao_a_fabrica() {
         let d = tempfile::tempdir().unwrap();
         hardware::sysfs_de_teste::montar(d.path(), 95);
@@ -928,6 +1063,7 @@ mod testes {
                 rpm: 2000,
             }],
             tcc_offset_c: None,
+            pl2_uw: Some(125_000_000),
         };
         fabrica::guardar_se_faltar(est.path(), &f).unwrap();
         let toml = est.path().join("t.toml");
@@ -940,10 +1076,18 @@ mod testes {
             ),
         )
         .unwrap();
+        Rapl::achar(sys.path())
+            .unwrap()
+            .definir_pl2_uw(40_000_000)
+            .unwrap();
         devolver_a_fabrica(&toml).unwrap();
         assert_eq!(
             Rapl::achar(sys.path()).unwrap().pl1_uw().unwrap(),
             100_000_000
+        );
+        assert_eq!(
+            Rapl::achar(sys.path()).unwrap().pl2_uw().unwrap(),
+            125_000_000
         );
         assert_eq!(vs[0].piso().unwrap(), 2000);
         assert_eq!(vs[1].piso().unwrap(), 5700, "sem piso guardado, fica");

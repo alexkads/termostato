@@ -161,6 +161,9 @@ impl Default for ConfigGrafana {
     }
 }
 
+/// O PL2 mais alto aceito: acima dos 125 W de fábrica, com folga.
+pub const PL2_MAXIMO_W: f64 = 150.0;
+
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
@@ -169,6 +172,10 @@ pub struct Config {
     pub pl1_normal_w: f64,
     /// O PL1 com o freio no máximo: o fim da curva.
     pub pl1_freio_w: f64,
+    /// O PL2 (turbo curto), em watts: o teto da potência enquanto a média do
+    /// PL1 ainda não o alcançou, como no início de cada compilação. 0 = o de
+    /// fábrica (125 W no i7-4770HQ). O freio não mexe nele.
+    pub pl2_w: f64,
     /// Temperatura (de agora ou prevista) em que a curva começa a frear.
     // Os nomes da 0.3 continuam aceitos: o /etc/termostato.toml instalado os usa.
     #[serde(alias = "desliga_abaixo_c", alias = "solta_abaixo_c")]
@@ -239,6 +246,7 @@ impl Default for Config {
         Self {
             pl1_normal_w: 38.0,
             pl1_freio_w: 25.0,
+            pl2_w: 0.0,
             freio_comeca_c: 80.0,
             freio_acima_c: 92.0,
             janela_leituras: 5,
@@ -360,8 +368,8 @@ impl Config {
         Ok(())
     }
 
-    /// Recusa o que deixaria a máquina sem proteção ou o freio sem sentido.
-    pub fn validar(&self) -> Result<(), String> {
+    /// Os limites de potência: o PL1 normal, o do freio e o PL2.
+    fn validar_potencia(&self) -> Result<(), String> {
         if !(5.0..=150.0).contains(&self.pl1_normal_w) {
             return Err(format!(
                 "pl1_normal_w = {} fora de 5 a 150 W",
@@ -374,6 +382,18 @@ impl Config {
                 self.pl1_freio_w, self.pl1_normal_w
             ));
         }
+        if self.pl2_w != 0.0 && !(self.pl1_normal_w..=PL2_MAXIMO_W).contains(&self.pl2_w) {
+            return Err(format!(
+                "pl2_w = {} precisa ficar entre o pl1_normal_w ({}) e {PL2_MAXIMO_W} W (0 = o de fábrica)",
+                self.pl2_w, self.pl1_normal_w
+            ));
+        }
+        Ok(())
+    }
+
+    /// Recusa o que deixaria a máquina sem proteção ou o freio sem sentido.
+    pub fn validar(&self) -> Result<(), String> {
+        self.validar_potencia()?;
         if self.freio_comeca_c >= self.freio_acima_c {
             return Err(format!(
                 "freio_comeca_c ({}) precisa ser menor que freio_acima_c ({})",
@@ -508,6 +528,22 @@ mod testes {
             ..Config::default()
         };
         assert!(c.validar().is_err());
+    }
+
+    #[test]
+    fn pl2_zero_e_entre_o_pl1_e_150_w() {
+        let com = |pl2_w| Config {
+            pl2_w,
+            ..Config::default()
+        };
+        com(0.0).validar().unwrap();
+        com(38.0).validar().unwrap();
+        com(45.0).validar().unwrap();
+        com(150.0).validar().unwrap();
+        let abaixo = com(20.0).validar().unwrap_err();
+        assert!(abaixo.contains("pl1_normal_w (38)"), "{abaixo}");
+        assert!(com(200.0).validar().is_err());
+        assert!(com(-5.0).validar().is_err());
     }
 
     #[test]
