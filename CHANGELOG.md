@@ -4,6 +4,7 @@ Todas de 19/11/2026. O porquê de cada mudança está em [docs/decisoes.md](docs
 
 ## Ainda não lançado: ventoinhas pela curva
 
+- **Checagens por `cargo xtask`** (#28): `dev` enquanto se trabalha, `pr` como gate do PR e `release` antes de publicar. Cada uma confere só o que a mudança alcança e mostra a tabela de tempos, e agora também confere o painel e se o `painel/dist/` acompanha o código dele. Os testes rodam no `cargo-nextest`. `cargo xtask painel` substitui o `painel/compilar.sh`, que saiu.
 - **O PL2, o turbo curto, pelo `pl2_w` (#30):**
   - `pl2_w` novo: 0 = o de fábrica; senão, entre o `pl1_normal_w` e 150 W, com recusa e a razão;
   - o termostato mantém o PL2 no alvo, e reaplica se outro programa mexer (🔧 e o contador `pl2_reaplicado`). `pl2_w=padrao` devolve o de fábrica (⚡ no journal);
